@@ -34,9 +34,25 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayText = document.getElementById('overlay-text');
 const overlayBtn = document.getElementById('overlay-btn');
 const touchPad = document.getElementById('touch-pad');
+const gameOverEl = document.getElementById('gameover');
+const goSummaryEl = document.getElementById('go-summary');
+const nameForm = document.getElementById('name-form');
+const nameInput = document.getElementById('player-name');
+const saveScoreBtn = document.getElementById('save-score');
+const leaderboardStatus = document.getElementById('leaderboard-status');
+const leaderboardEl = document.getElementById('leaderboard');
+const playAgainBtn = document.getElementById('play-again');
 const compactQuery = window.matchMedia('(max-width: 820px)');
 const landscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 620px)');
 const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+const LOCAL_BOARD_KEY = 'tetris.localLeaderboard';
+const PLAYER_NAME_KEY = 'tetris.playerName';
+const LEADERBOARD_SIZE = 10;
+
+let endedRun = null;
+let scoreSubmitted = false;
+let leaderboardOnline = true;
 
 const renderer = createRenderer(boardCanvas);
 const { ctx } = renderer;
@@ -137,6 +153,159 @@ function maybeStartClear() {
   }
 }
 
+function readLocalBoard() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOCAL_BOARD_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((e) => e && typeof e.name === 'string' && Number.isFinite(e.score) && e.score > 0)
+      .map((e) => ({
+        name: e.name.slice(0, 12),
+        score: Math.floor(e.score),
+        lines: Math.floor(e.lines || 0),
+        level: Math.floor(e.level || 1),
+        date: typeof e.date === 'string' ? e.date : new Date().toISOString(),
+      }))
+      .sort((a, b) => b.score - a.score || a.date.localeCompare(b.date))
+      .slice(0, LEADERBOARD_SIZE);
+  } catch {
+    return [];
+  }
+}
+
+function qualifiesForBoard(score, scores) {
+  if (!Number.isFinite(score) || score <= 0) return false;
+  if (scores.length < LEADERBOARD_SIZE) return true;
+  return score > scores[scores.length - 1].score;
+}
+
+function renderLeaderboard(scores, highlightRank = null) {
+  leaderboardEl.textContent = '';
+  if (!scores.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'No scores yet — be the first!';
+    leaderboardEl.appendChild(empty);
+    return;
+  }
+  scores.slice(0, LEADERBOARD_SIZE).forEach((entry, index) => {
+    const li = document.createElement('li');
+    if (highlightRank === index + 1) li.classList.add('me');
+    const rank = document.createElement('span');
+    rank.className = 'rank';
+    rank.textContent = String(index + 1);
+    const name = document.createElement('span');
+    name.className = 'lname';
+    name.textContent = entry.name;
+    const score = document.createElement('span');
+    score.className = 'lscore';
+    score.textContent = String(entry.score);
+    li.append(rank, name, score);
+    leaderboardEl.appendChild(li);
+  });
+}
+
+async function loadLeaderboard() {
+  try {
+    const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+    if (!res.ok) throw new Error('Request failed');
+    const data = await res.json();
+    if (!data || !Array.isArray(data.scores)) throw new Error('Bad response');
+    return { scores: data.scores, online: true };
+  } catch {
+    return { scores: readLocalBoard(), online: false };
+  }
+}
+
+async function showGameOver(run) {
+  endedRun = run;
+  scoreSubmitted = false;
+  leaderboardOnline = true;
+  goSummaryEl.textContent = `Score ${run.score} · Lines ${run.lines} · Level ${run.level}`;
+  leaderboardStatus.textContent = 'Loading leaderboard…';
+  leaderboardEl.textContent = '';
+  nameForm.classList.add('hidden');
+  saveScoreBtn.disabled = false;
+  gameOverEl.classList.remove('hidden');
+
+  const { scores, online } = await loadLeaderboard();
+  if (endedRun !== run) return;
+
+  leaderboardOnline = online;
+  renderLeaderboard(scores);
+
+  if (qualifiesForBoard(run.score, scores)) {
+    nameForm.classList.remove('hidden');
+    leaderboardStatus.textContent = online
+      ? 'You made the top 10! Enter your name.'
+      : 'You made the top 10 on this device! Enter your name.';
+    nameInput.value = localStorage.getItem(PLAYER_NAME_KEY) || '';
+    nameInput.focus();
+    nameInput.select();
+  } else if (run.score > 0) {
+    const cutoff = scores[scores.length - 1]?.score ?? 0;
+    leaderboardStatus.textContent = online
+      ? `Top 10 cutoff is ${cutoff} points — nice try!`
+      : 'Offline — showing scores saved on this device.';
+    playAgainBtn.focus();
+  } else {
+    leaderboardStatus.textContent = online ? '' : 'Offline — showing scores saved on this device.';
+    playAgainBtn.focus();
+  }
+}
+
+nameForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!endedRun || scoreSubmitted) return;
+  const run = endedRun;
+  const name = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 12);
+  if (!name) {
+    nameInput.focus();
+    return;
+  }
+  scoreSubmitted = true;
+  saveScoreBtn.disabled = true;
+  leaderboardStatus.textContent = 'Saving…';
+
+  try {
+    if (leaderboardOnline) {
+      const res = await fetch('/api/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, score: run.score, lines: run.lines, level: run.level }),
+      });
+      if (!res.ok) throw new Error('Request failed');
+      const data = await res.json();
+      if (endedRun !== run) return;
+      localStorage.setItem(PLAYER_NAME_KEY, name);
+      nameForm.classList.add('hidden');
+      renderLeaderboard(data.scores || [], data.qualified ? data.rank : null);
+      leaderboardStatus.textContent = data.qualified
+        ? `You placed #${data.rank}!`
+        : 'That score did not make the top 10.';
+    } else {
+      const entry = { name, score: run.score, lines: run.lines, level: run.level, date: new Date().toISOString() };
+      const list = [...readLocalBoard(), entry]
+        .sort((a, b) => b.score - a.score || a.date.localeCompare(b.date))
+        .slice(0, LEADERBOARD_SIZE);
+      const rank = list.indexOf(entry) + 1;
+      localStorage.setItem(LOCAL_BOARD_KEY, JSON.stringify(list));
+      localStorage.setItem(PLAYER_NAME_KEY, name);
+      nameForm.classList.add('hidden');
+      renderLeaderboard(list, rank > 0 ? rank : null);
+      leaderboardStatus.textContent = rank > 0
+        ? `You placed #${rank} on this device!`
+        : 'That score did not make the top 10.';
+    }
+    playAgainBtn.focus();
+  } catch {
+    scoreSubmitted = false;
+    saveScoreBtn.disabled = false;
+    leaderboardStatus.textContent = 'Could not save your score — please try again.';
+    nameInput.focus();
+  }
+});
+
 function endGame() {
   if (!game) return;
   running = false;
@@ -149,9 +318,9 @@ function endGame() {
   restartBtn.disabled = false;
   pauseBtn.disabled = true;
   pauseBtn.textContent = 'Pause';
-  overlayShow('Game Over', `You scored ${game.score} points and cleared ${game.lines} lines.`, 'Play Again');
   sfx.gameOver();
   render();
+  showGameOver(game);
 }
 
 let running = false;
@@ -160,6 +329,9 @@ function startNewGame() {
   game = startGame();
   particles = [];
   clearRows = null;
+  endedRun = null;
+  scoreSubmitted = false;
+  gameOverEl.classList.add('hidden');
   overlayHide();
   running = true;
   startBtn.disabled = true;
@@ -203,6 +375,8 @@ const actions = {
 
 document.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (!gameOverEl.classList.contains('hidden')) return;
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   switch (e.code) {
     case 'ArrowLeft':
     case 'KeyA':
@@ -261,6 +435,7 @@ startBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
 restartBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
 pauseBtn.addEventListener('click', () => { sfx.unlock(); actions.togglePause(); });
 overlayBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
+playAgainBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
 
 function runPadAction(act) {
   if (act === 'left') actions.moveLeft();

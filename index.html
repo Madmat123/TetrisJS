@@ -73,6 +73,23 @@
         </div>
       </aside>
     </div>
+
+    <div id="gameover" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="go-title">
+      <div class="modal-card">
+        <h2 id="go-title">Game Over</h2>
+        <p id="go-summary" class="go-summary"></p>
+        <form id="name-form" class="name-form hidden">
+          <label for="player-name">Top 10! Enter your name</label>
+          <div class="name-row">
+            <input id="player-name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" placeholder="Your name" />
+            <button id="save-score" class="btn primary" type="submit">Save</button>
+          </div>
+        </form>
+        <p id="leaderboard-status" class="board-status"></p>
+        <ol id="leaderboard" class="leaderboard"></ol>
+        <button id="play-again" class="btn primary" type="button">Play Again</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

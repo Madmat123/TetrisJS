@@ -1,0 +1,29 @@
+[Unit]
+Description=Tetris leaderboard API
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/node /opt/tetris-leaderboard/server.mjs
+Environment=PORT=3010
+Environment=HOST=127.0.0.1
+Environment=DATA_FILE=/var/lib/tetris-leaderboard/scores.json
+Restart=on-failure
+RestartSec=3
+DynamicUser=yes
+StateDirectory=tetris-leaderboard
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

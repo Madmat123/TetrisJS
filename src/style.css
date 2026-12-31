@@ -481,3 +481,137 @@ kbd {
   padding: 6px 10px;
   font-size: 11px;
 }
+/* Game over + leaderboard modal */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 8, 18, 0.78);
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+.modal.hidden {
+  display: none;
+}
+.modal-card {
+  width: min(430px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+.modal-card h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.go-summary {
+  margin: -4px 0 0;
+  font-size: 14px;
+  color: var(--text);
+}
+.name-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 10px;
+  padding: 10px;
+}
+.name-form.hidden {
+  display: none;
+}
+.name-form label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.name-row {
+  display: flex;
+  gap: 8px;
+}
+.name-row input {
+  flex: 1;
+  min-width: 0;
+  background: #0e1528;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.name-row input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.name-row .btn {
+  padding: 8px 14px;
+}
+.board-status {
+  min-height: 16px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+.leaderboard li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 13px;
+}
+.leaderboard li .rank {
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard li .lname {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.leaderboard li .lscore {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.leaderboard li.me {
+  background: rgba(34, 211, 238, 0.14);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.4);
+}
+.leaderboard li.empty {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  padding: 10px;
+}
+#play-again {
+  align-self: center;
+  min-width: 170px;
+}
