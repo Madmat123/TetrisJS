@@ -3,18 +3,66 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tetris</title>
-  
+    <meta name="theme-color" content="#0b1020" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Neon Tetris</title>
   </head>
   <body>
     <div id="app">
-      <canvas id="canvas"></canvas>
-      <canvas id="preview"></canvas>
-      <div id="score">test</div>
-      <button id="start">Start</button>
-      <button id="pause">Pause</button>
-      <script type="module" src="/main.js"></script>
-    </div>
+      <aside class="panel side left">
+        <div class="brand">NEON<span>TETRIS</span></div>
+        <div class="stat">
+          <span class="label">Score</span>
+          <span class="value" id="score">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Best</span>
+          <span class="value" id="best">0</span>
+        </div>
+        <div class="stat">
+          <span class="label">Level</span>
+          <span class="value" id="level">1</span>
+        </div>
+        <div class="stat">
+          <span class="label">Lines</span>
+          <span class="value" id="lines">0</span>
+        </div>
+        <div class="hold-box">
+          <span class="label">Hold</span>
+          <canvas id="hold" width="120" height="100"></canvas>
+        </div>
+      </aside>
 
+      <main class="stage">
+        <div class="hud-top">
+          <button id="start" class="btn primary">Start</button>
+          <button id="pause" class="btn" disabled>Pause</button>
+          <button id="restart" class="btn" disabled>Restart</button>
+        </div>
+        <div class="board-wrap">
+          <canvas id="board"></canvas>
+          <div id="overlay" class="overlay hidden">
+            <h2 id="overlay-title">Ready?</h2>
+            <p id="overlay-text">Press Start or hit Enter to play</p>
+            <button id="overlay-btn" class="btn primary">Start</button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel side right">
+        <div class="label">Next</div>
+        <canvas id="next" width="120" height="220"></canvas>
+        <div class="keys">
+          <div><kbd>←</kbd><kbd>→</kbd> Move</div>
+          <div><kbd>↑</kbd> Rotate</div>
+          <div><kbd>↓</kbd> Soft drop</div>
+          <div><kbd>Space</kbd> Hard drop</div>
+          <div><kbd>C</kbd> Hold</div>
+          <div><kbd>P</kbd> Pause</div>
+          <div><kbd>R</kbd> Restart</div>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>
