@@ -33,18 +33,31 @@ function drawMini(ctx, type, cx, cy, size) {
 export function drawNext(canvas, queue) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const startY = 24;
-  const slotH = (canvas.height - 24) / Math.max(1, queue.length);
+  if (!queue.length) return;
+
+  const horizontal = canvas.width > canvas.height * 1.4;
+  if (horizontal) {
+    const slotW = canvas.width / queue.length;
+    const size = Math.min(slotW, canvas.height) * 0.95;
+    queue.forEach((type, i) => {
+      if (!SHAPES[type]) return;
+      drawMini(ctx, type, slotW * (i + 0.5), canvas.height / 2, size);
+    });
+    return;
+  }
+
+  const top = Math.round(canvas.height * 0.08);
+  const slotH = (canvas.height - top) / Math.max(1, queue.length);
   queue.forEach((type, i) => {
     if (!SHAPES[type]) return;
-    const alpha = i === 0 ? 1 : 0.55;
-    drawMini(ctx, type, canvas.width / 2, startY + slotH * (i + 0.5), slotH * 0.72);
+    drawMini(ctx, type, canvas.width / 2, top + slotH * (i + 0.5), slotH * 0.72);
   });
 }
 
 export function drawHold(canvas, type) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!type) return;
-  drawMini(ctx, type, canvas.width / 2, canvas.height / 2, 84);
+  if (!type || !SHAPES[type]) return;
+  const size = Math.min(canvas.width, canvas.height) * 0.85;
+  drawMini(ctx, type, canvas.width / 2, canvas.height / 2, size);
 }

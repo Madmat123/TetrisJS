@@ -33,12 +33,31 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayText = document.getElementById('overlay-text');
 const overlayBtn = document.getElementById('overlay-btn');
+const touchPad = document.getElementById('touch-pad');
+const compactQuery = window.matchMedia('(max-width: 820px)');
+const landscapeQuery = window.matchMedia('(orientation: landscape) and (max-height: 620px)');
+const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 const renderer = createRenderer(boardCanvas);
-renderer.block = BLOCK;
-renderer.canvas.width = COLS * BLOCK;
-renderer.canvas.height = ROWS * BLOCK;
 const { ctx } = renderer;
+
+function resizeBoardCanvas() {
+  const rect = boardCanvas.getBoundingClientRect();
+  const cssWidth = rect.width || COLS * BLOCK;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.min(1000, Math.max(1, Math.round(cssWidth * dpr)));
+  const height = width * 2;
+  if (boardCanvas.width !== width || boardCanvas.height !== height) {
+    boardCanvas.width = width;
+    boardCanvas.height = height;
+  }
+  const scale = width / (COLS * BLOCK);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(resizeBoardCanvas).observe(boardCanvas);
+}
 
 let highScore = Number(localStorage.getItem('tetris.highScore') ?? 0);
 bestEl.textContent = highScore;
@@ -70,7 +89,7 @@ function updateHud() {
 }
 
 function drawBoardBackdrop() {
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.clearRect(0, 0, COLS * BLOCK, ROWS * BLOCK);
   for (let y = 0; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
       if ((x + y) % 2 === 0) {
@@ -243,28 +262,145 @@ restartBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
 pauseBtn.addEventListener('click', () => { sfx.unlock(); actions.togglePause(); });
 overlayBtn.addEventListener('click', () => { sfx.unlock(); startNewGame(); });
 
+function runPadAction(act) {
+  if (act === 'left') actions.moveLeft();
+  else if (act === 'right') actions.moveRight();
+  else if (act === 'rotate') actions.rotate();
+  else if (act === 'down') {
+    if (game) game = { ...game, softDrop: true };
+  } else if (act === 'drop') actions.hard();
+  else if (act === 'hold') actions.hold();
+}
+
+let touchDelay = null;
+let touchRepeat = null;
+
+function stopRepeat() {
+  if (touchDelay) {
+    clearTimeout(touchDelay);
+    touchDelay = null;
+  }
+  if (touchRepeat) {
+    clearInterval(touchRepeat);
+    touchRepeat = null;
+  }
+  if (game && game.softDrop) game = { ...game, softDrop: false };
+}
+
+touchPad.addEventListener('pointerdown', (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  e.preventDefault();
+  const act = btn.dataset.act;
+  if (act === 'left' || act === 'right') stopRepeat();
+  runPadAction(act);
+  if (act === 'left' || act === 'right') {
+    touchDelay = setTimeout(() => {
+      touchRepeat = setInterval(() => runPadAction(act), 80);
+    }, 180);
+  }
+});
+
+touchPad.addEventListener('pointerup', stopRepeat);
+touchPad.addEventListener('pointercancel', stopRepeat);
+touchPad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+let touch = null;
+
 boardCanvas.addEventListener('touchstart', (e) => {
-  const t = e.changedTouches[0];
-  boardCanvas._touchX = t.clientX;
-  boardCanvas._touchY = t.clientY;
-}, { passive: true });
+  if (e.touches.length !== 1) return;
+  const t = e.touches[0];
+  touch = { x: t.clientX, y: t.clientY, startX: t.clientX, startY: t.clientY, axis: null, moved: false };
+  e.preventDefault();
+}, { passive: false });
 
 boardCanvas.addEventListener('touchmove', (e) => {
+  if (!touch) return;
   e.preventDefault();
-  const t = e.changedTouches[0];
-  const dx = t.clientX - (boardCanvas._touchX ?? t.clientX);
-  if (Math.abs(dx) > 24) {
-    actions.moveLeft();
-    boardCanvas._touchX = t.clientX;
+  const t = e.touches[0];
+  if (!touch.axis) {
+    const totalX = t.clientX - touch.startX;
+    const totalY = t.clientY - touch.startY;
+    if (Math.hypot(totalX, totalY) > 12) {
+      touch.axis = Math.abs(totalX) >= Math.abs(totalY) ? 'x' : 'y';
+    }
+  }
+  const dx = t.clientX - touch.x;
+  const dy = t.clientY - touch.y;
+  if (touch.axis === 'x' && Math.abs(dx) >= 24) {
+    runPadAction(dx > 0 ? 'right' : 'left');
+    touch.x = t.clientX;
+    touch.moved = true;
+  } else if (touch.axis === 'y' && dy >= 22) {
+    if (game) game = { ...game, softDrop: true };
+    touch.y = t.clientY;
+    touch.moved = true;
   }
 }, { passive: false });
 
-boardCanvas.addEventListener('touchend', (e) => {
-  const t = e.changedTouches[0];
-  const dy = t.clientY - (boardCanvas._touchY ?? t.clientY);
-  if (Math.abs(dy) > 40) actions.hard();
-  else actions.rotate();
-});
+function endBoardTouch(e) {
+  if (!touch) return;
+  const state = touch;
+  touch = null;
+  if (game && game.softDrop) game = { ...game, softDrop: false };
+  if (!state.moved) {
+    actions.rotate();
+    return;
+  }
+  const t = e.changedTouches && e.changedTouches[0];
+  if (state.axis === 'y' && t && t.clientY - state.startY > 60) {
+    actions.hard();
+  }
+}
+
+boardCanvas.addEventListener('touchend', endBoardTouch);
+boardCanvas.addEventListener('touchcancel', endBoardTouch);
+
+function applyLayout() {
+  const root = document.documentElement;
+  const landscape = landscapeQuery.matches;
+  const compact = !landscape && compactQuery.matches;
+  const desktop = !compact && !landscape;
+
+  root.classList.toggle('layout-compact', compact);
+  root.classList.toggle('layout-landscape', landscape);
+
+  const sizeCanvas = (canvas, w, h) => {
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  };
+  if (compact) {
+    sizeCanvas(nextCanvas, 240, 80);
+    sizeCanvas(holdCanvas, 120, 90);
+  } else {
+    sizeCanvas(nextCanvas, 240, 440);
+    sizeCanvas(holdCanvas, 240, 200);
+  }
+
+  if (desktop) {
+    const app = document.getElementById('app');
+    const naturalW = app.offsetWidth || 696;
+    const naturalH = app.offsetHeight || 646;
+    const scale = Math.min(
+      (window.innerWidth - 32) / naturalW,
+      (window.innerHeight - 32) / naturalH,
+      2.5,
+    );
+    root.style.setProperty('--ui-scale', Math.max(0.7, scale).toFixed(3));
+  } else {
+    root.style.setProperty('--ui-scale', '1');
+  }
+
+  resizeBoardCanvas();
+  updateMinis();
+}
+
+compactQuery.addEventListener('change', applyLayout);
+landscapeQuery.addEventListener('change', applyLayout);
+window.addEventListener('resize', applyLayout);
+window.addEventListener('orientationchange', applyLayout);
 
 function loop(now) {
   const dt = Math.min(50, now - lastTime);
@@ -294,6 +430,7 @@ function loop(now) {
 lastTime = performance.now();
 rafId = requestAnimationFrame(loop);
 
+applyLayout();
 drawNext(nextCanvas, []);
 drawHold(holdCanvas, null);
-overlayShow('Ready?', 'Press Start or hit Enter to play', 'Start');
+overlayShow('Ready?', isTouchDevice ? 'Tap Start to play' : 'Press Start or hit Enter to play', 'Start');

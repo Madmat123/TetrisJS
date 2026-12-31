@@ -26,7 +26,7 @@ A refreshed, modular Tetris built with Vite and vanilla JavaScript. Same classic
 | Restart | `R` |
 | Start | `Enter` or the Start button |
 
-On touch devices, swipe the board horizontally to move and tap to rotate; a long swipe hard-drops.
+On touch devices, tap the board to rotate, swipe horizontally to move, and swipe down to soft-drop (a long swipe down hard-drops). An on-screen pad adds Left/Right/Rotate/Down/Hold/Drop buttons, and the layout scales to fit a phone screen.
 
 ## Develop
 

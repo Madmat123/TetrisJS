@@ -15,7 +15,7 @@
           <span class="label">Score</span>
           <span class="value" id="score">0</span>
         </div>
-        <div class="stat">
+        <div class="stat stat-best">
           <span class="label">Best</span>
           <span class="value" id="best">0</span>
         </div>
@@ -47,11 +47,21 @@
             <button id="overlay-btn" class="btn primary">Start</button>
           </div>
         </div>
+        <div class="touch-pad" id="touch-pad" aria-label="Touch controls">
+          <button class="tbtn" type="button" data-act="left" aria-label="Move left">Left</button>
+          <button class="tbtn" type="button" data-act="rotate" aria-label="Rotate">Rotate</button>
+          <button class="tbtn" type="button" data-act="right" aria-label="Move right">Right</button>
+          <button class="tbtn" type="button" data-act="down" aria-label="Soft drop">Down</button>
+          <button class="tbtn" type="button" data-act="hold" aria-label="Hold piece">Hold</button>
+          <button class="tbtn primary" type="button" data-act="drop" aria-label="Hard drop">Drop</button>
+        </div>
       </main>
 
       <aside class="panel side right">
-        <div class="label">Next</div>
-        <canvas id="next" width="120" height="220"></canvas>
+        <div class="next-box">
+          <div class="label">Next</div>
+          <canvas id="next" width="120" height="220"></canvas>
+        </div>
         <div class="keys">
           <div><kbd>←</kbd><kbd>→</kbd> Move</div>
           <div><kbd>↑</kbd> Rotate</div>
