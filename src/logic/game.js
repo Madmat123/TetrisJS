@@ -47,6 +47,7 @@ function refillQueue(game, count = 3) {
 function spawnPiece(game, type) {
   const piece = createPiece(type);
   game.piece = piece;
+  game.canHold = true;
   game.lockTimer = 0;
   game.lockResets = 0;
   if (collides(game.board, piece)) {
@@ -102,16 +103,15 @@ export function hold(game) {
   if (game.status !== 'running' || !game.canHold) return game;
   const currentType = game.piece.type;
   const heldType = game.hold;
-  game.canHold = false;
   const next = { ...game, hold: currentType };
   if (heldType === null) {
     const type = game.queue.shift();
     game.queue.push(randomType());
     spawnPiece(next, type);
-    return { ...next, canHold: true };
+  } else {
+    spawnPiece(next, heldType);
   }
-  spawnPiece(next, heldType);
-  next.canHold = true;
+  next.canHold = false;
   return next;
 }
 
@@ -153,7 +153,7 @@ export function afterClear(game) {
   game.queue.push(randomType());
   const next = { ...game, status: 'running' };
   spawnPiece(next, type);
-  return { ...next, status: 'running' };
+  return next;
 }
 
 export function step(game, dt, { softDrop = false } = {}) {

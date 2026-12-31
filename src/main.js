@@ -40,7 +40,7 @@ renderer.canvas.width = COLS * BLOCK;
 renderer.canvas.height = ROWS * BLOCK;
 const { ctx } = renderer;
 
-const highScore = Number(localStorage.getItem('tetris.highScore') ?? 0);
+let highScore = Number(localStorage.getItem('tetris.highScore') ?? 0);
 bestEl.textContent = highScore;
 
 let game = null;
@@ -122,9 +122,10 @@ function endGame() {
   if (!game) return;
   running = false;
   if (game.score > highScore) {
-    localStorage.setItem('tetris.highScore', String(game.score));
+    highScore = game.score;
+    localStorage.setItem('tetris.highScore', String(highScore));
   }
-  bestEl.textContent = Math.max(highScore, game.score);
+  updateHud();
   startBtn.disabled = false;
   restartBtn.disabled = false;
   pauseBtn.disabled = true;
@@ -272,7 +273,6 @@ function loop(now) {
   if (game && game.status === 'running' && !game.paused) {
     game = step(game, dt, { softDrop: game.softDrop });
     maybeStartClear();
-    if (game.status === 'over') endGame();
     updateHud();
   } else if (game && game.status === 'clear') {
     maybeStartClear();
@@ -280,6 +280,10 @@ function loop(now) {
       clearRows = null;
       if (game?.status === 'clear') game = afterClear(game);
     }
+  }
+
+  if (running && game && game.status === 'over') {
+    endGame();
   }
 
   particles = updateParticles(particles, dt / 16.67);

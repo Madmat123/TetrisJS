@@ -126,10 +126,22 @@ export function testHold() {
   h.board = createEmptyBoard();
   h.hold = null;
   h.canHold = true;
+  h.queue = ['T', 'I', 'S'];
   const firstType = h.piece.type;
   const held = hold(h);
   assert(held.hold === firstType, 'hold stores current piece');
-  assert(held.piece.type !== firstType, 'hold swaps in the held piece');
+  assert(held.piece.type === 'T', 'hold swaps in the next queued piece');
+  assert(held.canHold === false, 'hold cannot be used again until the piece locks');
+  assert(hold(held) === held, 'a second hold in a row is ignored');
+
+  // After the swapped-in piece locks, hold becomes available again and swaps back.
+  const atBottom = { ...held, piece: { ...held.piece, y: 18 } };
+  const locked = lockPiece(atBottom);
+  const after = afterClear(locked);
+  assert(after.canHold === true, 'hold is available again after the piece locks');
+  const swappedBack = hold(after);
+  assert(swappedBack.piece.type === firstType, 'hold swaps back the stored piece');
+  assert(swappedBack.canHold === false, 'hold is spent again after swapping');
 }
 
 export function testStepLocks() {
@@ -147,6 +159,61 @@ export function testStepLocks() {
   assert(s.board.flat().filter(Boolean).length > 0, 'board retains blocks after stepping');
 }
 
+export function testGameOver() {
+  const blockTopRows = (board, rows, fromCol = 1) => {
+    for (let y = 0; y < rows; y++) {
+      for (let x = fromCol; x < 10; x++) board[y][x] = 'T';
+    }
+  };
+
+  // Top-out when a line clear finishes and the next piece cannot spawn.
+  const g1 = makeGame();
+  g1.board = createEmptyBoard();
+  blockTopRows(g1.board, 3);
+  for (let x = 0; x < 9; x++) g1.board[19][x] = 'T';
+  g1.queue = ['O', 'I', 'T'];
+  g1.piece = createPiece('O');
+  g1.piece.x = 8;
+  g1.piece.y = 18; // completes row 19, no other row clears
+  const locked = lockPiece(g1);
+  assert(locked.cleared === 1, 'setup clears exactly one line');
+  const afterLineClear = afterClear(locked);
+  assert(collides(afterLineClear.board, afterLineClear.piece), 'next piece spawns into the stack');
+  assert(afterLineClear.status === 'over', 'game ends after a line clear tops out the board');
+
+  // Top-out when a piece locks without clearing and the next piece cannot spawn.
+  const g2 = makeGame();
+  g2.board = createEmptyBoard();
+  blockTopRows(g2.board, 3);
+  g2.queue = ['O', 'I', 'T'];
+  g2.piece = createPiece('O');
+  g2.piece.x = 0;
+  g2.piece.y = 18;
+  const locked2 = lockPiece(g2);
+  assert(locked2.cleared === 0, 'setup clears no lines');
+  const afterLock = afterClear(locked2);
+  assert(afterLock.status === 'over', 'game ends when the next piece cannot spawn');
+
+  // Top-out on hold swap.
+  const g3 = makeGame();
+  g3.board = createEmptyBoard();
+  blockTopRows(g3.board, 3);
+  g3.hold = null;
+  g3.canHold = true;
+  g3.queue = ['O', 'I', 'T'];
+  const afterHold = hold(g3);
+  assert(afterHold.status === 'over', 'game ends when a held piece cannot spawn');
+
+  // Full simulation: unreachable pieces stack up and end the game.
+  let s = startGame();
+  let guard = 0;
+  while (s.status !== 'over' && guard++ < 2000) {
+    s = step(s, 1000);
+    if (s.status === 'clear') s = afterClear(s);
+  }
+  assert(s.status === 'over', 'game ends when the stack reaches the top');
+}
+
 const tests = [
   testBoard,
   testLineClears,
@@ -156,6 +223,7 @@ const tests = [
   testHardDrop,
   testHold,
   testStepLocks,
+  testGameOver,
 ];
 
 for (const t of tests) t();
